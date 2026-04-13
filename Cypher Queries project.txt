@@ -1,0 +1,100 @@
+1. List all courses related to "computer" (searching by Course Title)
+MATCH (c)
+WHERE toLower(c.`Course Title`) CONTAINS "computer"
+RETURN c.name AS Course
+
+2. List the pre-requisites of courses taken as part of a specialization
+MATCH (:Specializations)-[:CONTAINS]->(spec)-[:CONTAINS]->(course)
+MATCH (prereq)-[:PREREQUISITE_OF]->(course)
+RETURN spec.name AS Specialization, 
+       course.name AS Course, 
+       collect(prereq.name) AS Prerequisites
+Note: collect() is used to neatly bundle the prerequisites into a list, so you don't get duplicate rows if a course has multiple prerequisites!)
+
+3. List the art courses you can take along with their pre-requisites
+MATCH (:ArtAppreciationAndCreation)-[:CONTAINS]->(c)
+OPTIONAL MATCH (prereq)-[:PREREQUISITE_OF]->(c)
+RETURN c.name AS ArtCourse, 
+       collect(prereq.name) AS Prerequisites
+
+4.
+
+1. Build the Subcategories
+cypher
+MATCH (ba:BusinessAdministration)
+MERGE (ba)-[:CONTAINS]->(req:Required {name: 'Required', root: 'MinorBA'})
+MERGE (ba)-[:CONTAINS]->(opt:Optional {name: 'Optional', root: 'MinorBA'})
+
+2. Move and Update Course 1 -> 3 into 'Required'
+ACC 2301:
+cypher
+MATCH (ba:BusinessAdministration)-[r:CONTAINS]->(c:Course) WHERE c.name = 'course1'
+MATCH (req:Required {root: 'MinorBA'})
+DELETE r
+MERGE (req)-[:CONTAINS]->(c)
+SET c:RequiredCourse, 
+    c.name = 'ACC 2301 - Accounting Principles I', 
+    c.`Course Code` = 'ACC 2301', 
+    c.`Course Title` = 'Accounting Principles I'
+REMOVE c:Course
+
+FIN 3301:
+cypher
+MATCH (ba:BusinessAdministration)-[r:CONTAINS]->(c:Course) WHERE c.name = 'course2'
+MATCH (req:Required {root: 'MinorBA'})
+DELETE r
+MERGE (req)-[:CONTAINS]->(c)
+SET c:RequiredCourse, 
+    c.name = 'FIN 3301 - Principles of Finance', 
+    c.`Course Code` = 'FIN 3301', 
+    c.`Course Title` = 'Principles of Finance'
+REMOVE c:Course
+
+MGT 3301:
+cypher
+MATCH (ba:BusinessAdministration)-[r:CONTAINS]->(c:Course) WHERE c.name = 'course3'
+MATCH (req:Required {root: 'MinorBA'})
+DELETE r
+MERGE (req)-[:CONTAINS]->(c)
+SET c:RequiredCourse, 
+    c.name = 'MGT 3301 - Principles of Management', 
+    c.`Course Code` = 'MGT 3301', 
+    c.`Course Title` = 'Principles of Management'
+REMOVE c:Course
+
+3. Move and Update Course 4 -> 5 into 'Optional'
+ACC 2302:
+cypher
+MATCH (ba:BusinessAdministration)-[r:CONTAINS]->(c:Course) WHERE c.name = 'course4'
+MATCH (opt:Optional {root: 'MinorBA'})
+DELETE r
+MERGE (opt)-[:CONTAINS]->(c)
+SET c:OptionalCourse, 
+    c.name = 'ACC 2302 - Accounting Principles II', 
+    c.`Course Code` = 'ACC 2302', 
+    c.`Course Title` = 'Accounting Principles II'
+REMOVE c:Course
+
+GBU 3311:
+cypher
+MATCH (ba:BusinessAdministration)-[r:CONTAINS]->(c:Course) WHERE c.name = 'course5'
+MATCH (opt:Optional {root: 'MinorBA'})
+DELETE r
+MERGE (opt)-[:CONTAINS]->(c)
+SET c:OptionalCourse, 
+    c.name = 'GBU 3311 - Quantitative Methods in Business', 
+    c.`Course Code` = 'GBU 3311', 
+    c.`Course Title` = 'Quantitative Methods in Business'
+REMOVE c:Course
+
+5.
+// 1. Grab all the unconditionally required courses
+MATCH (:BusinessAdministration)-[:CONTAINS]->(:Required)-[:CONTAINS]->(rCourse)
+WITH collect(DISTINCT rCourse.name) AS CoreCourses
+
+// 2. Grab exactly 2 optional courses from the new extended 10-course pool
+MATCH (:BusinessAdministration)-[:CONTAINS]->(:Optional)-[:CONTAINS]->(oCourse)
+WITH CoreCourses, collect(DISTINCT oCourse.name)[0..2] AS ElectivesChoice
+
+// 3. Combine them into one valid "Scenario" array
+RETURN CoreCourses + ElectivesChoice AS ValidMinorScenario
